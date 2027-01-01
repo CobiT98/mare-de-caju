@@ -169,7 +169,7 @@ async function rpc(f,b,keep){const u=new AbortController,t=setTimeout(()=>u.abor
 async function nuvSalva(agora,keep){if(!nuvVale()||!nuv.on||nuv.busy||nuv.conf||wiped||!S.done.crab1&&!nuv.c||!agora&&Date.now()<nuv.prox)return false;if(!nuv.d)nuv.d=sorteia(16,'0123456789abcdefghijklmnopqrstuvwxyz');if(!nuv.c)nuv.c=sorteia(12,AL);nuvG();
   nuv.busy=true;nuv.prox=Date.now()+60000;const forca=nuv.forca;try{const b={p_codigo:nuv.c,p_dados:pack(),p_aparelho:nuv.d,p_forcar:forca},k=keep&&JSON.stringify(b).length<60000,q=await rpc('nuvem_salvar',b,k);
     if(q.ok){nuv.at=Date.now();nuv.bad=0;if(forca){nuv.forca=false;nuvG()}if(!nuv.avisou&&playing&&!guiOn()){nuv.avisou=true;nuvG();toast('Progresso salvo na nuvem! Seu código está em Missões')}}
-    else if(q.conflito){nuv.conf=q;nuvConf()}else if(q.erro=='espere')nuv.prox=Date.now()+(nuv.at?8000:300000);else throw q.erro}
+    else if(q.conflito){nuv.conf=q;nuvConf()}else if(q.erro=='espere')nuv.prox=Date.now()+(nuv.at||nuv.avisou?8000:300000);else throw q.erro}
   catch(e){nuv.bad++;nuv.prox=Date.now()+Math.min(900,30*2**nuv.bad)*1000}nuv.busy=false;saveNote();return nuv.at>Date.now()-3000}
 /* o mesmo codigo foi usado em outro aparelho depois deste: a pessoa escolhe com qual fica */
 const nuvRes=d=>`${fmt(+d.shells||0)} moedas e ${Object.keys(d.done||{}).length} construções`;
@@ -911,10 +911,16 @@ icoAdd('defesa',G([[sph,0xf0553a,0,.1,0,1,.6,.7],[sph,0xff7a55,0,.3,0,.8,.5,.6],
 /* ---------- Cantina da Mare ---------- */
 const CPAD={x:62.500,z:-29.800},CTI=['faxina','mesa3','esteira','sala','fogao2','mesa4','caldo','moca','mesa7','faxina2','caixa','mesa8','chef','letreiro','quintal','mesa9','cobrador','mesa10','sorvete','sorveteiro','fogao3','mesa11','faxina3','mesa12','musico','trofeu','filial'],CTU=['preco','fama','frita','gorj','come','faxi','perna'];
 /* devolucao unica do que se perdeu na troca de versao de 1/1/2027: vale so para um aparelho */let ctDev=false;(async()=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mare:'+nuv.d));ctDev=[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')=='ffb223cbc32272ca9c8d98d65302b2d496240ce65bc3c87e8801602d12fe9ec0'}catch(e){}})();
-const ctDevolve=()=>{if(ctDev&&!S.dv1&&S.cti){S.cti.din=(+S.cti.din||0)+5e11;S.dv1=1;save()}};
-const ctEst=()=>(ctDevolve(),{tipo:'estado',cv:3,d:S.cti,som:S.snd|0,skin:S.skin});
+const ctDevolve=()=>{if(ctDev&&!S.dv1&&S.cti){S.cti.din=(+S.cti.din||0)+5e11;S.dv1=1;save()}
+ const c=S.cti;if(!c)return;/* quem abriu filial na regra antiga perdeu as casas prontas: elas voltam completas */c.cs??={};for(let k=0;k<(c.n||0);k++)c.cs[k]??={f:[...CTI],pg:{}};
+ if(ctDev&&!S.dv2){/* segunda devolucao: cantina pronta, melhorias no maior nivel que os 500 bilhoes alcancariam e o saldo de volta */const u=c.u||(c.u={}),m={preco:65,fama:12,frita:14,gorj:60,come:10,faxi:10,perna:8};for(const k in m)u[k]=Math.max(u[k]||0,m[k]);if(!c.n)c.f=[...CTI];c.din=(+c.din||0)+5e11;S.dv2=1;save()}};
+const ctEst=()=>(ctDevolve(),{tipo:'estado',cv:4,d:S.cti,som:S.snd|0,skin:S.skin});
 function ctMsg(d,manda){const n=(v,m)=>typeof v=='number'&&isFinite(v)?clamp(Math.floor(v),0,m):0,da=v=>{S.shells+=v;save();misBadge();manda({tipo:'premio',v:fmt(v)})};
- if(d.tipo=='salva'){const q=d.d;if(!q||!Array.isArray(q.f))return;const at=S.cti?.n||0,N=n(q.n,60);if(N!=at&&!(N==at+1&&S.cti?.f?.includes('filial')))return;/* dentro da mesma filial as partes montadas nunca diminuem: estado menor e engano, nao progresso */if(N==at&&S.cti&&CTI.filter(k=>q.f.includes(k)).length<S.cti.f.length)return;S.cti={n:N,f:CTI.filter(k=>q.f.includes(k)),pg:Object.fromEntries(CTI.map(k=>[k,n(q.pg?.[k],1e30)]).filter(e=>e[1])),u:Object.fromEntries(CTU.map(k=>[k,n(q.u?.[k],200)]).filter(e=>e[1]))};for(const k of ['din','tot','at','vip','lp','mk','mb','mn','mr'])S.cti[k]=n(q[k],1e30);save()}
+ if(d.tipo=='salva'){const q=d.d;if(!q||!Array.isArray(q.f))return;const at=S.cti,N=n(q.n,60),lp=f=>CTI.filter(k=>Array.isArray(f)&&f.includes(k)),pg=o=>Object.fromEntries(CTI.map(k=>[k,n(o?.[k],1e30)]).filter(e=>e[1])),cs={};
+  for(let k=0;k<=60;k++){const o=q.cs?.[k];if(k!=N&&o&&Array.isArray(o.f))cs[k]={f:lp(o.f),pg:pg(o.pg)}}
+  const u=Object.fromEntries(CTU.map(k=>[k,n(q.u?.[k],200)]).filter(e=>e[1])),partes=(c,k)=>!c?0:(c.n||0)==k?c.f.length:c.cs?.[k]?.f.length||0,novo={n:N,f:lp(q.f),pg:pg(q.pg),u,cs};
+  /* regra de ouro: nenhuma cantina pode perder partes e nenhuma melhoria pode perder nivel */if(at){for(let k=0;k<=60;k++)if(partes(novo,k)<partes(at,k))return;for(const k of CTU)if((u[k]||0)<(at.u?.[k]||0))return}
+  S.cti=novo;for(const k of ['din','tot','at','vip','lp','mk','mb','mn','mr'])S.cti[k]=n(q[k],1e30);save()}
  else if(d.tipo=='marco'){const N=S.cti?.n||0,K=N?d.id+'@'+N:d.id;if(!CTI.includes(d.id)||S.ctm[K])return;S.ctm[K]=1;const i=CTI.indexOf(d.id);ev('cantina','');da(Math.round(Math.max(60,torU()*(i==26?200:i==13?150:6+i*2)*Math.min(3,1+N*.25))))}
  else if(d.tipo=='pedido'){if(Date.now()-(S.ctp||0)<30000)return;S.ctp=Date.now();S.shells+=Math.round(Math.max(20,torU()*2))}
  else if(d.tipo=='vip'){if(Date.now()-(S.ctv||0)<50000)return;S.ctv=Date.now();da(Math.round(Math.max(40,torU()*6)))}
